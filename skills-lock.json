@@ -1,12 +1,54 @@
 {
   "version": 2,
   "skills": {
+    "21st-cli-use": {
+      "source": "21st-dev/skill",
+      "commit": "15c7436c41dc88c54094f1be93ce53bda456b114",
+      "sourceType": "github",
+      "skillPath": "skills/21st-cli-use/SKILL.md",
+      "computedHash": "fb952c5b23baf451a9c761975749182e6c61aa536db2a6e16eb4d216b7f21785"
+    },
+    "21st-registry": {
+      "source": "21st-dev/skill",
+      "commit": "15c7436c41dc88c54094f1be93ce53bda456b114",
+      "sourceType": "github",
+      "skillPath": "skills/21st-registry/SKILL.md",
+      "computedHash": "d9cb09e9e598fe7be7700b3e7c5fccadd67c3f36a1cdfdb75b819c4c12468010"
+    },
+    "21st-ui-build": {
+      "source": "21st-dev/skill",
+      "commit": "15c7436c41dc88c54094f1be93ce53bda456b114",
+      "sourceType": "github",
+      "skillPath": "skills/21st-ui-build/SKILL.md",
+      "computedHash": "7aa40652b310b802ab3aaa6db88bb445849c6cc40285a119c9ed1e121ffbba54"
+    },
+    "aceternity-ui": {
+      "source": "secondsky/claude-skills",
+      "commit": "14966c3024f48eea0386eb970b230ea0f4bebd33",
+      "sourceType": "github",
+      "skillPath": "plugins/aceternity-ui/skills/aceternity-ui/SKILL.md",
+      "computedHash": "42e453a250bc0daa93b32b201a3a70f494fbe8bd14d4e9ab46a6b0acbe65dba1"
+    },
     "agent-browser": {
       "source": "vercel-labs/agent-browser",
       "commit": "9a5f8e8a88ad01f63ec775c30773e506bd85c23e",
       "sourceType": "github",
       "skillPath": "skills/agent-browser/SKILL.md",
       "computedHash": "a0dfac7503f69bcf529b2660fc79964064c4f179eb65695904ddc45fc0d99d20"
+    },
+    "animated-component-libraries": {
+      "source": "freshtechbro/claudedesignskills",
+      "commit": "1da73febff0c3e1dfefc07f8a5ef8f7d1dfdb6cd",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/animated-component-libraries/SKILL.md",
+      "computedHash": "2f526187229349d291cc682ec953ec57ba35c3f2fef6553cfde6ffb91e440514"
+    },
+    "classical-collage-web-design": {
+      "source": "krutikkkkkkkkk/creative-ui",
+      "commit": "40605f97220d5d506c79245f17b62386bfb95da5",
+      "sourceType": "github",
+      "skillPath": "registry/skills/classical-collage-web-design/SKILL.md",
+      "computedHash": "030a9a2f6996c2858aa906974b9ec958f1cd2c3cc62072f3d0d41058caa9e283"
     },
     "design-system-patterns": {
       "source": "wshobson/agents",
@@ -22,12 +64,33 @@
       "skillPath": "skills/taste-skill/SKILL.md",
       "computedHash": "b10eab0a9684cd09cf34c31ef04a3bf530a5f4404422f9c520d42372d670c7fc"
     },
+    "frontend-animation-patterns": {
+      "source": "domedad/frontend-animation-patterns",
+      "commit": "fe44bf0cdf00c53a53c3c1d893989cafd01f1a1a",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-animation-patterns/SKILL.md",
+      "computedHash": "538e908d5eeb5fd26ddb3650fb4eeab9291dcba7a69011a35daec60363cdb15a"
+    },
     "frontend-design": {
       "source": "anthropics/skills",
       "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
       "sourceType": "github",
       "skillPath": "skills/frontend-design/SKILL.md",
       "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c"
+    },
+    "lasting-logo-design": {
+      "source": "krutikkkkkkkkk/creative-ui",
+      "commit": "40605f97220d5d506c79245f17b62386bfb95da5",
+      "sourceType": "github",
+      "skillPath": "registry/skills/lasting-logo-design/SKILL.md",
+      "computedHash": "9d3df5fa8484211d556d5b353d6590dc5f19d0c8c1327a63c893169ef6009d2a"
+    },
+    "magic-ui": {
+      "source": "magicuidesign/magicui",
+      "commit": "1278d872938a718a27fd026da314f3c0f48d85e6",
+      "sourceType": "github",
+      "skillPath": "skills/magic-ui/SKILL.md",
+      "computedHash": "c3c2c62eaaf4ddd64a323d1786ea5e798dd86dbf20664fa43eaa306c7c526a33"
     },
     "nextjs-app-router-patterns": {
       "source": "wshobson/agents",
@@ -43,12 +106,47 @@
       "skillPath": "plugins/frontend-mobile-development/skills/react-state-management/SKILL.md",
       "computedHash": "7a4b0f2a0c38d0c3873db3662a5d8943aa43acd253e5375ec3a78c055ceba63a"
     },
+    "scrolltide-ai-studio": {
+      "source": "scrolltide/ai-studio-skill",
+      "commit": "986fb5684907d44624f9a0b7ba7933f3cad73c8f",
+      "sourceType": "github",
+      "skillPath": "plugins/ai-studio/skills/scrolltide-ai-studio/SKILL.md",
+      "computedHash": "4176be683f9b3d9b4dec21f3d367a6667dcb5b0b8181156b7e2aacf584e2944e"
+    },
+    "shadcn-component-discovery": {
+      "source": "mattbx/shadcn-skills",
+      "commit": "4d6045fc5301b796353e90438a55e8293a55b04a",
+      "sourceType": "github",
+      "skillPath": "skills/shadcn-component-discovery/SKILL.md",
+      "computedHash": "f4cc63ce603e468c6993d42332217a9f6604382a506faeb0e9676c944be34375"
+    },
     "tailwind-design-system": {
       "source": "wshobson/agents",
       "commit": "c96b5f6552dba32e4492307493ee613581430715",
       "sourceType": "github",
       "skillPath": "plugins/frontend-mobile-development/skills/tailwind-design-system/SKILL.md",
       "computedHash": "c807f0c9619e8c389879f55846c2e395956f1073ab6d01a93fbb30b340015ab1"
+    },
+    "threejs-animation": {
+      "source": "CloudAI-X/threejs-skills",
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-animation/SKILL.md",
+      "computedHash": "2686d953e17a59121254760b34b3af59c861a29fac28cd5f40f9b054e916ccfb"
+    },
+    "threejs-fundamentals": {
+      "source": "CloudAI-X/threejs-skills",
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-fundamentals/SKILL.md",
+      "computedHash": "268a79c9d3f35bd7deffc65293f4bd1bcc141b496c69b0f67e9886fc28def4b2"
+    },
+    "threejs-shaders": {
+      "source": "CloudAI-X/threejs-skills",
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "sourceType": "github",
+      "skillPath": "skills/threejs-shaders/SKILL.md",
+      "computedHash": "4ba49c86b4233fb1fb4321509fd7baefaf05fa139c6ce6090a8ef5096616f38d"
     },
     "ui-ux-pro-max": {
       "source": "nextlevelbuilder/ui-ux-pro-max-skill",
@@ -70,6 +168,13 @@
       "sourceType": "github",
       "skillPath": "skills/web-design-guidelines/SKILL.md",
       "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71"
+    },
+    "web-design-reference": {
+      "source": "vanessaliu036-lab/marketingskills",
+      "commit": "24e96afe6f8cb23b97296252d17fb5dd9f52327c",
+      "sourceType": "github",
+      "skillPath": "skills/web-design-reference/SKILL.md",
+      "computedHash": "ffce0d705c86283425f436309b9eaed8a07b70c7b2f51f8428bde1c3b7116292"
     }
   }
 }
