@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "frontend-unslop": {
+      "source": "Demilade01/skills",
+      "commit": "f6dd1929ecb013bfdf3dc6a57bc8fc5a39406c65",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-unslop/SKILL.md",
+      "computedHash": "41b80af3bbf681a0701b648283d66c192e222c19c4e59cbb4b3c5fc74eb556e2"
+    }
+  }
+}
