@@ -1,0 +1,10 @@
+.env
+.env.*
+.circle/
+recovery_file*
+contracts/out/
+contracts/cache/
+cache/
+broadcast/
+lib/
+node_modules/
