@@ -1,0 +1,3 @@
+{
+  "install": "npx skills experimental_install -a cursor -y --frozen-lockfile"
+}
