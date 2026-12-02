@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { QrCode, ScrollText, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { WaitLine } from "@/components/billfold/recovery-ui";
+import { WaitLine, readAddressCode } from "@/components/billfold/recovery-ui";
 import { PrimaryButton, Screen } from "@/components/billfold/chrome";
 import { usingMocks } from "@/lib/billfold/services";
 import { readProtection, requestPhase, type RecoveryRequest } from "@/lib/billfold/recovery";
@@ -54,7 +54,7 @@ function RecoverPage() {
           }}
         >
           <p className="text-sm leading-6 text-muted">
-            Find the Billfold with its address, or paste the address from a code.
+            Find the Billfold with its address, or scan the code from a device that already has it.
           </p>
           <label className="block">
             <span className="mb-1 flex items-center gap-2 text-sm font-medium text-muted">
@@ -80,6 +80,22 @@ function RecoverPage() {
               Use the address on this device
             </button>
           ) : null}
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center gap-2 text-left text-sm font-semibold text-primary"
+            onClick={() => {
+              void readAddressCode().then(
+                (found) => {
+                  setAddress(found);
+                  setError("");
+                },
+                (reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not read that code."),
+              );
+            }}
+          >
+            <QrCode size={16} aria-hidden="true" />
+            Scan a code
+          </button>
           {error ? <p className="text-sm text-error">{error}</p> : null}
           <PrimaryButton type="submit">Find account</PrimaryButton>
         </form>

@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Bell, KeyRound, ScrollText, Users } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ContactsForm, DeviceForm, PhraseSetup, SectionLabel, WaitLine } from "@/components/billfold/recovery-ui";
+import { AccountCode, ContactsForm, DeviceForm, PhraseSetup, SectionLabel, WaitLine } from "@/components/billfold/recovery-ui";
 import { Screen } from "@/components/billfold/chrome";
 import { methodFlags, readProtection, requestPhase, type RecoveryContact } from "@/lib/billfold/recovery";
 import { useBillfold } from "@/lib/billfold/store";
@@ -92,6 +92,13 @@ function SecurityPage() {
             <button type="button" onClick={() => setPanel("device")} className="mt-2 min-h-11 font-semibold text-primary">
               Add a second device
             </button>
+            {account.address ? (
+              <div className="mt-4">
+                <p className="mb-2 text-sm text-muted">Code for a new device</p>
+                <AccountCode value={account.address} />
+                <p className="mt-2 text-center font-mono text-xs text-muted">{account.address}</p>
+              </div>
+            ) : null}
           </SectionLabel>
 
           <SectionLabel icon={Users} title="Recovery contacts">

@@ -259,3 +259,58 @@ export function SectionLabel({ icon: Icon, title, children }: { icon: LucideIcon
 function rid() {
   return `c_${Math.random().toString(36).slice(2, 8)}`;
 }
+
+export function AccountCode({ value }: { value: string }) {
+  const [src, setSrc] = useState("");
+
+  useEffect(() => {
+    if (!value) return;
+    let live = true;
+    const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+    const paper = getComputedStyle(document.documentElement).getPropertyValue("--surface").trim();
+    void import("qrcode").then((qr) =>
+      qr.toDataURL(value, { margin: 1, width: 220, color: { dark: ink, light: paper } }).then((url) => {
+        if (live) setSrc(url);
+      }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [value]);
+
+  if (!src) return <div className="mx-auto size-40 animate-pulse rounded-card bg-primary-soft" aria-hidden="true" />;
+  return <img src={src} alt="" width={220} height={220} className="mx-auto rounded-card border border-line bg-surface p-2" />;
+}
+
+export async function readAddressCode(): Promise<string> {
+  const Detector = (
+    window as Window & {
+      BarcodeDetector?: new (options: { formats: string[] }) => {
+        detect: (source: CanvasImageSource) => Promise<Array<{ rawValue: string }>>;
+      };
+    }
+  ).BarcodeDetector;
+  if (!Detector || !navigator.mediaDevices?.getUserMedia) {
+    throw new Error("Paste the address from the code. This browser cannot open the camera.");
+  }
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+  const video = document.createElement("video");
+  video.srcObject = stream;
+  video.playsInline = true;
+  await video.play();
+  const detector = new Detector({ formats: ["qr_code"] });
+  const started = Date.now();
+  try {
+    while (Date.now() - started < 8000) {
+      const codes = await detector.detect(video);
+      const hit = codes
+        .map((code) => code.rawValue.trim())
+        .find((value) => /^0x[a-fA-F0-9]{40}$/.test(value));
+      if (hit) return hit;
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+    }
+  } finally {
+    stream.getTracks().forEach((track) => track.stop());
+  }
+  throw new Error("No code found. Paste the address instead.");
+}
