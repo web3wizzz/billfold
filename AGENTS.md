@@ -43,3 +43,7 @@ Install Arc agent skill: `npx shadcn@latest add https://uiarc.dev/r/arc-skill.js
 ## Design bookmarks
 
 Inspiration-only URLs (no install): `docs/design-bookmarks.md`
+
+## Controls
+
+Never use native select, checkbox, or radio controls, or icon-less settings rows. Use lucide-react icons with styled components from the design system.

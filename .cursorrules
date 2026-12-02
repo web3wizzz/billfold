@@ -16,3 +16,4 @@ Vite, React, TypeScript, Tailwind, shadcn/ui, Framer Motion, Lucide icons, viem 
 - Accessibility: 44px touch targets, labels, focus rings, reduced motion.
 - Keep components small, typed, and in /src/components; screens in /src/screens; chain logic in /src/lib/chain.
 - Mock the card on-ramp and virtual card behind a service interface so real providers can replace them.
+- Never use native select, checkbox, or radio controls, or icon-less settings rows. Use lucide-react icons with styled components from the design system.
