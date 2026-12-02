@@ -1,13 +1,20 @@
 {
-  "contractAddress": "0x61064d4482df7551ea0fe71af1dff42c3d51d10c",
+  "contractAddress": "0x6c6ed78b733d27f7194791ba904f14cf236b38d3",
   "network": "ARC-TESTNET",
   "deployerWalletId": "3c2464b2-8369-52e2-a782-800bbeca5396",
   "contract_code_path": "/home/user/app/contracts/BillfoldAccountFactory.sol",
   "contract_compiled_code_path": "/home/user/app/contracts/out/BillfoldAccountFactory.sol/BillfoldAccountFactory.json",
   "contract_network_and_links": {
-    "Arc Testnet": "https://explorer.testnet.arc.io/address/0x61064d4482df7551ea0fe71af1dff42c3d51d10c"
+    "Arc Testnet": "https://explorer.testnet.arc.io/address/0x6c6ed78b733d27f7194791ba904f14cf236b38d3"
   },
   "contract_deployments": [
+    {
+      "chain": "Arc Testnet",
+      "address": "0x6c6ed78b733d27f7194791ba904f14cf236b38d3",
+      "explorerUrl": "https://explorer.testnet.arc.io/address/0x6c6ed78b733d27f7194791ba904f14cf236b38d3",
+      "txHash": "0x186c78b3a9f5fe0e30739bb0501c79ea8ea0074b81417605533f049aaaa85e24",
+      "deployedAt": "2026-12-02T01:05:28.397Z"
+    },
     {
       "chain": "Arc Testnet",
       "address": "0x61064d4482df7551ea0fe71af1dff42c3d51d10c",

@@ -4,14 +4,14 @@ pragma solidity ^0.8.24;
 import {Account} from "@openzeppelin/contracts/account/Account.sol";
 import {IEntryPoint} from "@openzeppelin/contracts/interfaces/draft-IERC4337.sol";
 import {MultiSignerERC7913} from "@openzeppelin/contracts/utils/cryptography/signers/MultiSignerERC7913.sol";
-import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import {GuardianRecovery} from "./GuardianRecovery.sol";
 import {Address} from "@openzeppelin/contracts/utils/Address.sol";
 
 /// @title Billfold passkey smart account
 /// @notice Uses OZ ERC-7913 multisignatures without custom cryptography or privileged administrators.
 /// @dev Signatures are abi.encode(bytes[] signers, bytes[] signatures), over the EntryPoint userOpHash.
 /// The inherited receive function accepts native Arc gas currency. Native units are distinct from ERC-20 base units.
-contract BillfoldAccount is Account, MultiSignerERC7913, ReentrancyGuard {
+contract BillfoldAccount is Account, MultiSignerERC7913, GuardianRecovery {
     /// @notice One atomic execution step; value is denominated in native EVM base units.
     struct Call {
         address target;
@@ -57,6 +57,9 @@ contract BillfoldAccount is Account, MultiSignerERC7913, ReentrancyGuard {
 
     /// @notice Sets a nonzero signature threshold not exceeding the signer count.
     function setThreshold(uint64 newThreshold) external onlyEntryPointOrSelf { _setThreshold(newThreshold); }
+
+    /// @dev Guardian management uses the same EntryPoint-or-self authorization as signer management.
+    function _checkSigner() internal view override { _checkEntryPointOrSelf(); }
 
     function _execute(address target, uint256 value, bytes calldata data) private returns (bytes memory) {
         // Unlike functionCallWithValue, this permits native transfers to EOAs and precompile calls.

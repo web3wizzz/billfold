@@ -9,12 +9,15 @@ This interface is **stable**. No signature, event or struct changes without tell
 | --- | --- |
 | SubscriptionManager | `0xf260a0e00791d5a1c235cee6b56dc1b618698151` |
 | ReceiptRegistry (created by SubscriptionManager, read `receipts()`) | `0x1B5AfE0fef5fCca13636a8FFB83191e05492a1AF` |
-| BillfoldAccountFactory | `0x61064d4482df7551ea0fe71af1dff42c3d51d10c` |
-| WebAuthn verifier (created by the factory, read `webAuthnVerifier()`) | `0x37dc5856009AdB7A3AC0EAF2781aA2def811527a` |
+| BillfoldAccountFactory (with guardian recovery) | `0x6c6ed78b733d27f7194791ba904f14cf236b38d3` |
+| WebAuthn verifier (created by the factory, read `webAuthnVerifier()`) | `0xb29876Bcf0371e38425BF6164FC3EAa2eF730Ebd` |
 | ERC-4337 EntryPoint v0.7 (pre-existing on Arc) | `0x0000000071727De22E5E9d8BAf0edAc6f37da032` |
 | USDC (ERC-20 view, 6 decimals) | `0x3600000000000000000000000000000000000000` |
 
 `BillfoldAccount` has no fixed address: every user gets their own, created by the factory.
+
+**Superseded (accounts created here have NO recovery, do not use):** factory `0x61064d4482df7551ea0fe71af1dff42c3d51d10c`, verifier `0x37dc5856009AdB7A3AC0EAF2781aA2def811527a`.
+Account addresses differ between the two factories (the account bytecode changed), and passkeys registered against the old verifier are not valid on the new one. SubscriptionManager and ReceiptRegistry are unchanged and shared by both.
 Full ABI JSON files live in `contracts/abi/` (`SubscriptionManager.json`, `BillfoldAccount.json`, `BillfoldAccountFactory.json`, `ReceiptRegistry.json`) and are also embedded at the bottom of this file.
 
 ## Arc rules the frontend must respect
@@ -32,9 +35,12 @@ struct Subscription { uint256 planId; address subscriber; uint64 nextChargeAt; u
 enum ChargeFailReason { InsufficientBalance /*0*/, InsufficientAllowance /*1*/, TransferFailed /*2*/ }
 // BillfoldAccount
 struct Call { address target; uint256 value; bytes data; }
+// BillfoldAccount: guardian recovery
+struct PendingGuardianChange { address[] guardians; uint8 threshold; uint32 changeDelay; uint32 recoveryDelay; uint64 executableAt; } // executableAt == 0: none pending
+struct Recovery { uint256 id; bytes newSigner; bytes[] removeSigners; uint8 approvals; uint64 initiatedAt; uint64 executableAt; bool active; } // executableAt == 0 until the guardian threshold is reached
 ```
 
-Constants: `MIN_INTERVAL = 60` seconds, `MAX_INTERVAL = 365 days`. Plan and subscription IDs start at 1; `0` means "none".
+Constants: `MIN_INTERVAL = 60` seconds, `MAX_INTERVAL = 365 days`. Account recovery constants: `MAX_GUARDIANS = 7`, `MIN_DELAY = 1 days`, `DEFAULT_DELAY = 2 days`, `MAX_DELAY = 30 days`. Plan and subscription IDs start at 1; `0` means "none".
 `Receipt.kind`: `0` = direct payment through `ReceiptRegistry.pay`, `1` = subscription charge.
 
 ## Behaviour the UI can rely on
@@ -58,7 +64,34 @@ Constants: `MIN_INTERVAL = 60` seconds, `MAX_INTERVAL = 365 days`. Plan and subs
    `WebAuthnAuth { bytes32 r; bytes32 s; uint256 challengeIndex; uint256 typeIndex; bytes authenticatorData; string clientDataJSON }`.
    The WebAuthn **challenge is the raw 32-byte `userOpHash`** (base64url in `clientDataJSON`). The authenticator must set the UP and UV flags. `s` must be low-s normalised.
 5. Execution is only possible through the EntryPoint (or the account itself): `execute(target, value, data)` and `executeBatch(Call[])`.
-6. Signer management: `addSigners(bytes[])`, `removeSigners(bytes[])`, `setThreshold(uint64)`. A signer is an ERC-7913 key (`verifier ++ key`). Add a backup passkey early, because there is no recovery path.
+6. Signer management: `addSigners(bytes[])`, `removeSigners(bytes[])`, `setThreshold(uint64)`. A signer is an ERC-7913 key (`verifier ++ key`). Add a backup passkey early and set up guardians (next section).
+
+## Guardian social recovery (BillfoldAccount)
+
+Existing account functions and signatures are unchanged. Recovery can only add or remove signers. It cannot move funds, call other contracts, change the signer threshold, or change guardians. There is no admin.
+
+**Guardians.** Up to 7 addresses and a threshold M (1 to N). A guardian is an EOA (including a secp256k1 recovery-phrase address) or a smart account (ERC-1271). A recovery phrase is just one more guardian, so a single phrase guardian with M = 1 works.
+
+**Setting guardians (owner = any registered signer, via the normal UserOperation path).**
+1. `queueGuardianChange(guardians, threshold, changeDelay, recoveryDelay)`. Every change is timelocked by the CURRENT `guardianChangeDelay()` (48h until configured), including the first setup. Delays must be 1 to 30 days. An empty list with threshold 0 disables recovery.
+2. After the delay anyone calls `executeGuardianChange()`. The new delays apply from then on. Executing voids all open recovery proposals.
+3. Veto: `cancelGuardianChange()` (through the account), or one registered signer signs `cancelGuardianChangeDigest(guardianChangeNonce(), deadline)` and anyone relays `cancelGuardianChangeBySigner(signer, deadline, signature)`. `signer` is the ERC-7913 key (for a passkey: `factory.signerKey(qx, qy)`), `signature` is that key's signature over the digest (WebAuthn: the digest is the challenge). This works even when the account threshold is above 1.
+
+**Recovery flow.**
+1. A guardian calls `initiateRecovery(newSigner, removeSigners)` and gets a `recoveryId`. Each call is an independent proposal: nobody can erase another guardian's approvals. `newSigner` and `removeSigners` are ERC-7913 keys (`verifier ++ key`, or a 20-byte address). The initiator counts as the first approval.
+2. Other guardians call `supportRecovery(recoveryId)`. When approvals reach the threshold, `executableAt = now + recoveryDelay()` is set (visible in `getRecovery(recoveryId)` and the `RecoveryInitiated` / `RecoverySupported` events).
+3. After `executableAt` anyone calls `executeRecovery(recoveryId)`. It adds `newSigner` first, then removes the listed old signers that are still signers. The account can never end up with zero signers. Executing voids every earlier proposal.
+4. Veto at any time: `cancelRecovery(recoveryId)` (through the account), or one registered signer signs `cancelRecoveryDigest(recoveryId, deadline)` and anyone relays `cancelRecoveryBySigner(recoveryId, signer, deadline, signature)`.
+
+**Gasless guardian actions (needed for a recovery phrase, which holds no USDC for gas).** The guardian signs EIP-712 typed data and any relayer submits it. Domain: name `BillfoldAccount`, version `1`, chain 5042002, verifyingContract = the account (`eip712Domain()` returns it). Use the digest views to build or check what to sign.
+- `initiateRecoveryBySig(guardian, newSigner, removeSigners, deadline, signature)`. Type `InitiateRecovery(address guardian,bytes newSigner,bytes[] removeSigners,uint256 nonce,uint256 deadline)`, with `nonce = initiationNonce(guardian)` (per guardian, so other guardians cannot invalidate it). Digest view: `initiateRecoveryDigest(guardian, newSigner, removeSigners, nonce, deadline)`.
+- `supportRecoveryBySig(guardian, recoveryId, deadline, signature)`. Type `SupportRecovery(address guardian,uint256 recoveryId,uint256 deadline)`. Digest view: `supportRecoveryDigest(guardian, recoveryId, deadline)`.
+- EOA guardians sign the digest with ECDSA (no prefix). Smart-account guardians are checked with ERC-1271 and must be deployed.
+- Deadlines are inclusive timestamps.
+
+**Rules the UI can rely on.** A guardian removed by an executed change cannot initiate or support (`NotGuardian`). Support is rejected once a proposal reached its threshold (`ThresholdAlreadyReached`). Executing twice reverts (`NoActiveRecovery`). Executing early reverts `RecoveryNotReady(executableAt)`. A change or recovery that is void, cancelled or executed reads as empty from `getRecovery`. Recovery fails with `RecoveryWouldBreakThreshold` if removals would leave fewer signers than the account threshold. `cancelRecovery`, `cancelGuardianChange`, `queueGuardianChange` need the account's normal signature threshold; the `...BySigner` vetoes need only one registered signer.
+
+Events: `GuardiansChangeQueued`, `GuardiansChangeExecuted`, `GuardiansChangeCancelled`, `RecoveryInitiated`, `RecoverySupported`, `RecoveryCancelled`, `RecoveryExecuted`. `RecoveryCancelled(recoveryCount, account)` emitted by `executeGuardianChange` is one aggregate event for all proposals it voided.
 
 ---
 
@@ -137,39 +170,96 @@ Constructor: `constructor(address entryPoint_, bytes[] initialSigners, uint64 in
 **State-changing functions**
 
 - `addSigners(bytes[] signers)`
+- `cancelGuardianChange()`
+- `cancelGuardianChangeBySigner(bytes signer, uint256 deadline, bytes signature)`
+- `cancelRecovery(uint256 recoveryId)`
+- `cancelRecoveryBySigner(uint256 recoveryId, bytes signer, uint256 deadline, bytes signature)`
 - `execute(address target, uint256 value, bytes data) returns (bytes)`
 - `executeBatch((address,uint256,bytes)[] calls)`
+- `executeGuardianChange()`
+- `executeRecovery(uint256 recoveryId)`
+- `initiateRecovery(bytes newSigner, bytes[] removeSigners) returns (uint256 recoveryId)`
+- `initiateRecoveryBySig(address guardian, bytes newSigner, bytes[] removeSigners, uint256 deadline, bytes signature) returns (uint256 recoveryId)`
+- `queueGuardianChange(address[] newGuardians, uint8 newThreshold, uint32 newChangeDelay, uint32 newRecoveryDelay)`
 - `removeSigners(bytes[] signers)`
 - `setThreshold(uint64 newThreshold)`
+- `supportRecovery(uint256 recoveryId)`
+- `supportRecoveryBySig(address guardian, uint256 recoveryId, uint256 deadline, bytes signature)`
 - `validateUserOp((address,uint256,bytes,bytes,bytes32,uint256,bytes32,bytes,bytes) userOp, bytes32 userOpHash, uint256 missingAccountFunds) returns (uint256)`
 
 **Read-only functions**
 
+- `DEFAULT_DELAY() returns (uint32)`
+- `MAX_DELAY() returns (uint32)`
+- `MAX_GUARDIANS() returns (uint256)`
+- `MIN_DELAY() returns (uint32)`
+- `cancelGuardianChangeDigest(uint256 changeNonce, uint256 deadline) returns (bytes32)`
+- `cancelRecoveryDigest(uint256 recoveryId, uint256 deadline) returns (bytes32)`
+- `eip712Domain() returns (bytes1 fields, string name, string version, uint256 chainId, address verifyingContract, bytes32 salt, uint256[] extensions)`
 - `entryPoint() returns (address)`
+- `getGuardians() returns (address[] guardians, uint8 threshold)`
 - `getNonce(uint192 key) returns (uint256)`
 - `getNonce() returns (uint256)`
+- `getPendingGuardianChange() returns ((address[],uint8,uint32,uint32,uint64))`
+- `getRecovery(uint256 recoveryId) returns ((uint256,bytes,bytes[],uint8,uint64,uint64,bool) request)`
 - `getSignerCount() returns (uint256)`
 - `getSigners(uint64 start, uint64 end) returns (bytes[])`
+- `guardianChangeDelay() returns (uint32)`
+- `guardianChangeNonce() returns (uint256)`
+- `hasSupported(uint256 recoveryId, address guardian) returns (bool)`
+- `initiateRecoveryDigest(address guardian, bytes newSigner, bytes[] removeSigners, uint256 nonce, uint256 deadline) returns (bytes32)`
+- `initiationNonce(address guardian) returns (uint256)`
+- `isGuardian(address) returns (bool)`
 - `isSigner(bytes signer) returns (bool)`
+- `recoveryCount() returns (uint256)`
+- `recoveryDelay() returns (uint32)`
+- `supportRecoveryDigest(address guardian, uint256 recoveryId, uint256 deadline) returns (bytes32)`
 - `threshold() returns (uint64)`
 
 **Events**
 
+- `EIP712DomainChanged()`
 - `ERC7913SignerAdded(bytes indexed signers)`
 - `ERC7913SignerRemoved(bytes indexed signers)`
 - `ERC7913ThresholdSet(uint64 threshold)`
+- `GuardiansChangeCancelled()`
+- `GuardiansChangeExecuted(address[] guardians, uint8 threshold, uint32 changeDelay, uint32 recoveryDelay)`
+- `GuardiansChangeQueued(address[] guardians, uint8 threshold, uint32 changeDelay, uint32 recoveryDelay, uint64 executableAt)`
+- `RecoveryCancelled(uint256 indexed recoveryId, address indexed cancelledBy)`
+- `RecoveryExecuted(uint256 indexed recoveryId, bytes newSigner, bytes[] removeSigners)`
+- `RecoveryInitiated(uint256 indexed recoveryId, address indexed guardian, bytes newSigner, bytes[] removeSigners, uint64 executableAt)`
+- `RecoverySupported(uint256 indexed recoveryId, address indexed guardian, uint8 approvals, uint64 executableAt)`
 
 **Errors**
 
 - `AccountUnauthorized(address sender)`
+- `AlreadySupported()`
 - `FailedCall()`
+- `GuardianChangeAlreadyPending()`
+- `GuardianChangeNotReady(uint64 executableAt)`
 - `InvalidEntryPoint()`
+- `InvalidGuardianConfiguration()`
+- `InvalidGuardianDelay()`
+- `InvalidRecoveryRequest()`
+- `InvalidRecoverySignature()`
+- `InvalidShortString()`
+- `InvalidSignerAuthorization()`
 - `MultiSignerERC7913AlreadyExists(bytes signer)`
 - `MultiSignerERC7913InvalidSigner(bytes signer)`
 - `MultiSignerERC7913NonexistentSigner(bytes signer)`
 - `MultiSignerERC7913UnreachableThreshold(uint64 signers, uint64 threshold)`
 - `MultiSignerERC7913ZeroThreshold()`
+- `NoActiveRecovery()`
+- `NoGuardianChangePending()`
+- `NotGuardian()`
+- `RecoveryNotReady(uint64 executableAt)`
+- `RecoveryThresholdNotReached()`
+- `RecoveryWouldBreakThreshold()`
 - `ReentrancyGuardReentrantCall()`
+- `SafeCastOverflowedUintDowncast(uint8 bits, uint256 value)`
+- `SignatureExpired()`
+- `StringTooLong(string str)`
+- `ThresholdAlreadyReached()`
 
 ## BillfoldAccountFactory
 
@@ -1093,6 +1183,58 @@ Constructor: `constructor(address subscriptionManager_)`
   },
   {
     "type": "function",
+    "name": "DEFAULT_DELAY",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_DELAY",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MAX_GUARDIANS",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "MIN_DELAY",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "addSigners",
     "inputs": [
       {
@@ -1103,6 +1245,168 @@ Constructor: `constructor(address subscriptionManager_)`
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "cancelGuardianChange",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "cancelGuardianChangeBySigner",
+    "inputs": [
+      {
+        "name": "signer",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "deadline",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "signature",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "cancelGuardianChangeDigest",
+    "inputs": [
+      {
+        "name": "changeNonce",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "deadline",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "cancelRecovery",
+    "inputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "cancelRecoveryBySigner",
+    "inputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "signer",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "deadline",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "signature",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "cancelRecoveryDigest",
+    "inputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "deadline",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "eip712Domain",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "fields",
+        "type": "bytes1",
+        "internalType": "bytes1"
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "version",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "chainId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "verifyingContract",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "salt",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      },
+      {
+        "name": "extensions",
+        "type": "uint256[]",
+        "internalType": "uint256[]"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -1178,6 +1482,44 @@ Constructor: `constructor(address subscriptionManager_)`
   },
   {
     "type": "function",
+    "name": "executeGuardianChange",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "executeRecovery",
+    "inputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "getGuardians",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "guardians",
+        "type": "address[]",
+        "internalType": "address[]"
+      },
+      {
+        "name": "threshold",
+        "type": "uint8",
+        "internalType": "uint8"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "getNonce",
     "inputs": [
       {
@@ -1204,6 +1546,102 @@ Constructor: `constructor(address subscriptionManager_)`
         "name": "",
         "type": "uint256",
         "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getPendingGuardianChange",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "tuple",
+        "internalType": "struct GuardianRecovery.PendingGuardianChange",
+        "components": [
+          {
+            "name": "guardians",
+            "type": "address[]",
+            "internalType": "address[]"
+          },
+          {
+            "name": "threshold",
+            "type": "uint8",
+            "internalType": "uint8"
+          },
+          {
+            "name": "changeDelay",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "recoveryDelay",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "executableAt",
+            "type": "uint64",
+            "internalType": "uint64"
+          }
+        ]
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "getRecovery",
+    "inputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "request",
+        "type": "tuple",
+        "internalType": "struct GuardianRecovery.Recovery",
+        "components": [
+          {
+            "name": "id",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "newSigner",
+            "type": "bytes",
+            "internalType": "bytes"
+          },
+          {
+            "name": "removeSigners",
+            "type": "bytes[]",
+            "internalType": "bytes[]"
+          },
+          {
+            "name": "approvals",
+            "type": "uint8",
+            "internalType": "uint8"
+          },
+          {
+            "name": "initiatedAt",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "executableAt",
+            "type": "uint64",
+            "internalType": "uint64"
+          },
+          {
+            "name": "active",
+            "type": "bool",
+            "internalType": "bool"
+          }
+        ]
       }
     ],
     "stateMutability": "view"
@@ -1247,6 +1685,196 @@ Constructor: `constructor(address subscriptionManager_)`
   },
   {
     "type": "function",
+    "name": "guardianChangeDelay",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "guardianChangeNonce",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "hasSupported",
+    "inputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "guardian",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "initiateRecovery",
+    "inputs": [
+      {
+        "name": "newSigner",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "removeSigners",
+        "type": "bytes[]",
+        "internalType": "bytes[]"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "initiateRecoveryBySig",
+    "inputs": [
+      {
+        "name": "guardian",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "newSigner",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "removeSigners",
+        "type": "bytes[]",
+        "internalType": "bytes[]"
+      },
+      {
+        "name": "deadline",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "signature",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "initiateRecoveryDigest",
+    "inputs": [
+      {
+        "name": "guardian",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "newSigner",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "removeSigners",
+        "type": "bytes[]",
+        "internalType": "bytes[]"
+      },
+      {
+        "name": "nonce",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "deadline",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "initiationNonce",
+    "inputs": [
+      {
+        "name": "guardian",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "isGuardian",
+    "inputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "isSigner",
     "inputs": [
       {
@@ -1260,6 +1888,60 @@ Constructor: `constructor(address subscriptionManager_)`
         "name": "",
         "type": "bool",
         "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "queueGuardianChange",
+    "inputs": [
+      {
+        "name": "newGuardians",
+        "type": "address[]",
+        "internalType": "address[]"
+      },
+      {
+        "name": "newThreshold",
+        "type": "uint8",
+        "internalType": "uint8"
+      },
+      {
+        "name": "newChangeDelay",
+        "type": "uint32",
+        "internalType": "uint32"
+      },
+      {
+        "name": "newRecoveryDelay",
+        "type": "uint32",
+        "internalType": "uint32"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "recoveryCount",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "recoveryDelay",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint32",
+        "internalType": "uint32"
       }
     ],
     "stateMutability": "view"
@@ -1289,6 +1971,76 @@ Constructor: `constructor(address subscriptionManager_)`
     ],
     "outputs": [],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "supportRecovery",
+    "inputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "supportRecoveryBySig",
+    "inputs": [
+      {
+        "name": "guardian",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "deadline",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "signature",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "supportRecoveryDigest",
+    "inputs": [
+      {
+        "name": "guardian",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "deadline",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bytes32",
+        "internalType": "bytes32"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -1381,6 +2133,12 @@ Constructor: `constructor(address subscriptionManager_)`
   },
   {
     "type": "event",
+    "name": "EIP712DomainChanged",
+    "inputs": [],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "ERC7913SignerAdded",
     "inputs": [
       {
@@ -1419,6 +2177,192 @@ Constructor: `constructor(address subscriptionManager_)`
     "anonymous": false
   },
   {
+    "type": "event",
+    "name": "GuardiansChangeCancelled",
+    "inputs": [],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "GuardiansChangeExecuted",
+    "inputs": [
+      {
+        "name": "guardians",
+        "type": "address[]",
+        "indexed": false,
+        "internalType": "address[]"
+      },
+      {
+        "name": "threshold",
+        "type": "uint8",
+        "indexed": false,
+        "internalType": "uint8"
+      },
+      {
+        "name": "changeDelay",
+        "type": "uint32",
+        "indexed": false,
+        "internalType": "uint32"
+      },
+      {
+        "name": "recoveryDelay",
+        "type": "uint32",
+        "indexed": false,
+        "internalType": "uint32"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "GuardiansChangeQueued",
+    "inputs": [
+      {
+        "name": "guardians",
+        "type": "address[]",
+        "indexed": false,
+        "internalType": "address[]"
+      },
+      {
+        "name": "threshold",
+        "type": "uint8",
+        "indexed": false,
+        "internalType": "uint8"
+      },
+      {
+        "name": "changeDelay",
+        "type": "uint32",
+        "indexed": false,
+        "internalType": "uint32"
+      },
+      {
+        "name": "recoveryDelay",
+        "type": "uint32",
+        "indexed": false,
+        "internalType": "uint32"
+      },
+      {
+        "name": "executableAt",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RecoveryCancelled",
+    "inputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "cancelledBy",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RecoveryExecuted",
+    "inputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "newSigner",
+        "type": "bytes",
+        "indexed": false,
+        "internalType": "bytes"
+      },
+      {
+        "name": "removeSigners",
+        "type": "bytes[]",
+        "indexed": false,
+        "internalType": "bytes[]"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RecoveryInitiated",
+    "inputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "guardian",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "newSigner",
+        "type": "bytes",
+        "indexed": false,
+        "internalType": "bytes"
+      },
+      {
+        "name": "removeSigners",
+        "type": "bytes[]",
+        "indexed": false,
+        "internalType": "bytes[]"
+      },
+      {
+        "name": "executableAt",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "RecoverySupported",
+    "inputs": [
+      {
+        "name": "recoveryId",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "guardian",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "approvals",
+        "type": "uint8",
+        "indexed": false,
+        "internalType": "uint8"
+      },
+      {
+        "name": "executableAt",
+        "type": "uint64",
+        "indexed": false,
+        "internalType": "uint64"
+      }
+    ],
+    "anonymous": false
+  },
+  {
     "type": "error",
     "name": "AccountUnauthorized",
     "inputs": [
@@ -1431,12 +2375,63 @@ Constructor: `constructor(address subscriptionManager_)`
   },
   {
     "type": "error",
+    "name": "AlreadySupported",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "FailedCall",
     "inputs": []
   },
   {
     "type": "error",
+    "name": "GuardianChangeAlreadyPending",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "GuardianChangeNotReady",
+    "inputs": [
+      {
+        "name": "executableAt",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "InvalidEntryPoint",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidGuardianConfiguration",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidGuardianDelay",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidRecoveryRequest",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidRecoverySignature",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidShortString",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "InvalidSignerAuthorization",
     "inputs": []
   },
   {
@@ -1495,7 +2490,80 @@ Constructor: `constructor(address subscriptionManager_)`
   },
   {
     "type": "error",
+    "name": "NoActiveRecovery",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NoGuardianChangePending",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NotGuardian",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "RecoveryNotReady",
+    "inputs": [
+      {
+        "name": "executableAt",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "RecoveryThresholdNotReached",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "RecoveryWouldBreakThreshold",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "ReentrancyGuardReentrantCall",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "SafeCastOverflowedUintDowncast",
+    "inputs": [
+      {
+        "name": "bits",
+        "type": "uint8",
+        "internalType": "uint8"
+      },
+      {
+        "name": "value",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "SignatureExpired",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "StringTooLong",
+    "inputs": [
+      {
+        "name": "str",
+        "type": "string",
+        "internalType": "string"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "ThresholdAlreadyReached",
     "inputs": []
   }
 ]
