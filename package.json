@@ -2,9 +2,11 @@
   "name": "billfold",
   "private": true,
   "workspaces": [
-    "design"
+    "design",
+    "landing"
   ],
   "scripts": {
-    "dev": "echo 'App workspace not yet created. See design/README.md for shared foundation.'"
+    "dev": "npm run dev -w landing",
+    "dev:landing": "npm run dev -w landing"
   }
 }
