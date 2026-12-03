@@ -36,12 +36,12 @@ function WalletHome() {
 
       {recoveryRequest ? (
         <section className="mt-4 rounded-card border border-warning/30 bg-warning-soft p-4">
-          <p className="font-semibold">A new device wants to open this Billfold</p>
+          <p className="font-medium">A new device wants to open this Billfold</p>
           <p className="mt-1 text-sm leading-6 text-muted">
             {recoveryRequest.approvals.length} of {recoveryRequest.threshold} agreed.
             {requestPhase(recoveryRequest) === "ready" ? " The wait is over." : " You can cancel this from Security."}
           </p>
-          <Link to="/security" className="mt-3 inline-flex min-h-11 items-center font-semibold text-accent-deep">
+          <Link to="/security" className="mt-3 inline-flex min-h-11 items-center font-medium text-accent-deep">
             Review request
           </Link>
         </section>
@@ -49,21 +49,21 @@ function WalletHome() {
 
       {flags.none && total > 50 ? (
         <section className="mt-4 rounded-card border border-error/40 bg-error-soft p-4">
-          <p className="font-semibold">This balance has no way back in</p>
+          <p className="font-medium">This balance has no way back in</p>
           <p className="mt-1 text-sm leading-6 text-muted">
             Add a second device or recovery contacts before you lose this phone. A recovery phrase is optional.
           </p>
-          <Link to="/protect" className="mt-3 inline-flex min-h-11 items-center font-semibold text-error">
+          <Link to="/protect" className="mt-3 inline-flex min-h-11 items-center font-medium text-error">
             Finish protecting your account
           </Link>
         </section>
       ) : !flags.enough ? (
         <section className="mt-4 rounded-card border border-line bg-primary-soft p-4">
-          <p className="font-semibold">Finish protecting your account</p>
+          <p className="font-medium">Finish protecting your account</p>
           <p className="mt-1 text-sm leading-6 text-muted">
             {flags.count} of 2 ways back in are set. Add another before you rely on one device.
           </p>
-          <Link to="/protect" className="mt-3 inline-flex min-h-11 items-center font-semibold text-primary">
+          <Link to="/protect" className="mt-3 inline-flex min-h-11 items-center font-medium text-primary">
             Continue
           </Link>
         </section>
@@ -71,11 +71,11 @@ function WalletHome() {
 
       {short.length > 0 ? (
         <section className="mt-4 rounded-card border border-warning/30 bg-warning-soft p-4">
-          <p className="font-semibold">Balance may be short</p>
+          <p className="font-medium">Balance may be short</p>
           <p className="mt-1 text-sm leading-6 text-muted">
             {short[0].plan.merchantName} charges {formatUsdc(short[0].plan.amount)} USDC soon. Add funds so it goes through.
           </p>
-          <Link to="/add-funds" className="mt-3 inline-flex min-h-11 items-center font-semibold text-accent-deep">
+          <Link to="/add-funds" className="mt-3 inline-flex min-h-11 items-center font-medium text-accent-deep">
             Add funds
           </Link>
         </section>
@@ -83,17 +83,17 @@ function WalletHome() {
 
       {upcoming.length > 0 ? (
         <section className="mt-6">
-          <h2 className="font-display text-xl font-bold">Upcoming</h2>
+          <h2 className="font-display text-xl font-medium">Upcoming</h2>
           <ul className="mt-2 grid gap-2">
             {upcoming.map(({ sub, plan }) => (
-              <li key={sub.id} className="flex items-center justify-between rounded-card bg-surface px-4 py-3 soft-shadow">
+              <li key={sub.id} className="flex items-center justify-between rounded-card bg-surface px-4 py-3">
                 <span>
                   <span className="block font-medium">{plan.merchantName}</span>
                   <span className="text-sm text-muted">
                     {sub.nextChargeAt <= Date.now() ? "Waiting for funds" : plan.name}
                   </span>
                 </span>
-                <span className="font-semibold tabular">{formatUsdc(plan.amount)}</span>
+                <span className="font-medium tabular">{formatUsdc(plan.amount)}</span>
               </li>
             ))}
           </ul>
@@ -102,9 +102,9 @@ function WalletHome() {
 
       <section className="mt-6">
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl font-bold">Recent</h2>
+          <h2 className="font-display text-xl font-medium">Recent</h2>
           {recent.length > 0 ? (
-            <Link to="/activity" className="min-h-11 text-sm font-semibold text-primary">
+            <Link to="/activity" className="min-h-11 text-sm font-medium text-primary">
               See all
             </Link>
           ) : null}
@@ -115,12 +115,12 @@ function WalletHome() {
               title="Nothing here yet"
               body="Add funds, then approve a plan. Every payment lands here as a receipt."
               action={
-                <Link to="/add-funds" className="inline-flex min-h-11 items-center justify-center rounded-button bg-primary px-4 font-semibold text-on-primary">
+                <Link to="/add-funds" className="inline-flex min-h-11 items-center justify-center rounded-button bg-primary px-4 font-medium text-on-primary">
                   Add funds
                 </Link>
               }
             />
-            <Link to="/checkout/$planId" params={{ planId: "1" }} className="mt-3 block text-center text-sm font-semibold text-primary">
+            <Link to="/checkout/$planId" params={{ planId: "1" }} className="mt-3 block text-center text-sm font-medium text-primary">
               Preview a sample plan
             </Link>
           </div>
