@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="32" viewBox="0 0 148 32" fill="none">
+  <rect x="3" y="5" width="26" height="22" rx="6" fill="#6D3DF5"/>
+  <path d="M6 20 L16 12 L26 20" stroke="#F8F6FF" stroke-width="1.6" fill="none"/>
+  <circle cx="23.5" cy="10" r="2.1" fill="#FF9E7A"/>
+  <text x="38" y="23" fill="#150E33" font-family="Onest, system-ui, sans-serif" font-size="18" font-weight="500">billfold</text>
+</svg>
