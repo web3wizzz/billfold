@@ -26,14 +26,14 @@ function Welcome() {
       <main className="app-shell flex min-h-dvh flex-col px-6 py-10">
         <Logo inverted word />
         <div className="mt-auto">
-          <h1 className="font-display text-4xl leading-tight font-extrabold">Create your Billfold</h1>
+          <h1 className="font-display text-4xl leading-tight font-medium">Create your Billfold</h1>
           <p className="mt-3 max-w-sm text-base leading-6 text-white/80">
-            A wallet you unlock on this device. Balances, subscriptions, and a receipt for every payment.
+            Passkey secure. No seed phrase.
           </p>
           <div className="mt-8">
             <SlideToConfirm
               tone="splash"
-              label="Slide to create"
+              label="Continue with Face ID"
               doneLabel="Ready"
               errorLabel="Not completed"
               height={56}
@@ -48,8 +48,8 @@ function Welcome() {
                 }, 650);
               }}
             />
-            <p className="mt-3 text-center text-sm text-white/70">Secured by your face. You'll set up recovery next.</p>
-            <Link to="/recover" className="mt-4 inline-flex min-h-11 w-full items-center justify-center text-sm font-semibold text-white">
+            <p className="mt-3 text-center text-sm text-white/70">Testnet demo. No real money yet.</p>
+            <Link to="/recover" className="mt-4 inline-flex min-h-11 w-full items-center justify-center text-sm font-medium text-white">
               Recover account
             </Link>
           </div>
