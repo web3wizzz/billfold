@@ -1,0 +1,10 @@
+{
+  "name": "billfold",
+  "private": true,
+  "workspaces": [
+    "design"
+  ],
+  "scripts": {
+    "dev": "echo 'App workspace not yet created. See design/README.md for shared foundation.'"
+  }
+}

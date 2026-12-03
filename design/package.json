@@ -1,0 +1,25 @@
+{
+  "name": "@billfold/design",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./tokens.css": "./tokens.css",
+    "./fonts.css": "./fonts.css",
+    "./theme.css": "./theme.css",
+    "./preset": "./tailwind.preset.ts",
+    "./icons": "./icons.tsx"
+  },
+  "peerDependencies": {
+    "@hugeicons/core-free-icons": "^4.0.0",
+    "@hugeicons/react": "^1.0.0",
+    "@radix-ui/react-accordion": "^1.2.0",
+    "@radix-ui/react-switch": "^1.2.0",
+    "@radix-ui/react-tabs": "^1.1.0",
+    "@radix-ui/react-tooltip": "^1.2.0",
+    "clsx": "^2.1.0",
+    "react": "^19.0.0",
+    "tailwind-merge": "^3.0.0"
+  }
+}
