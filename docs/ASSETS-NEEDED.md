@@ -5,3 +5,4 @@
 - About, Contact, Terms, Privacy, Cookies URLs
 - Social links (currently empty)
 - Problem section illustration (inline SVG placeholder for now)
+- Verified recovery details for the phone-loss FAQ (currently marked UNVERIFIED)
