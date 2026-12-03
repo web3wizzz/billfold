@@ -1,0 +1,15 @@
+@import "@billfold/design/tokens.css";
+@import "@billfold/design/fonts.css";
+@import "@billfold/design/theme.css";
+@import "tailwindcss";
+
+html, body, #root {
+  min-height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Onest", system-ui, sans-serif;
+  font-weight: 400;
+}
