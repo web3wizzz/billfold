@@ -1,34 +1,24 @@
 # Billfold Typography
 
-## Fonts (all free, Google Fonts)
-| Use | Font | Why |
+## Fonts
+| Use | Font | Weights |
 |---|---|---|
-| Headings, balance, brand | **Plus Jakarta Sans** (600, 700, 800) | Friendly, modern, confident |
-| Body and UI | **Inter** (400, 500, 600) | Highly legible at small sizes |
-| Addresses, tx hashes, amounts in receipts | **JetBrains Mono** (400, 500) | Clear characters, no 0/O confusion |
+| All UI and display | **Onest** | 400, 500 only |
+| Addresses, amounts, hashes | **Geist Mono** | 400, 500 |
 
-Fallback stack: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`
+No weight above 500. Fallback: `system-ui, sans-serif`.
 
 ```html
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-```
-
-```js
-// tailwind.config.js
-fontFamily: {
-  display: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-  sans: ['Inter', 'system-ui', 'sans-serif'],
-  mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
-}
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Onest:wght@400;500&display=swap" rel="stylesheet">
 ```
 
 ## Type scale (mobile first)
 | Token | Size / line height | Weight | Use |
 |---|---|---|---|
-| display | 40 / 44 | 800 | Main balance |
-| h1 | 28 / 34 | 700 | Screen titles |
-| h2 | 22 / 28 | 700 | Section titles |
-| h3 | 18 / 24 | 600 | Card titles |
+| display | 40 / 44 | 500 | Main balance |
+| h1 | 28 / 34 | 500 | Screen titles |
+| h2 | 22 / 28 | 500 | Section titles |
+| h3 | 18 / 24 | 500 | Card titles |
 | body | 16 / 24 | 400 | Default text |
 | body-sm | 14 / 20 | 400 | Secondary text |
 | caption | 12 / 16 | 500 | Labels, timestamps |
@@ -40,3 +30,4 @@ fontFamily: {
 - Truncate addresses as `0x1234...abcd` in mono with a copy button.
 - Sentence case everywhere, no ALL CAPS except tiny labels with letter spacing.
 - Max line length 65 characters for long text.
+- Test the ₦ glyph in both fonts. If it falls back, use the next candidate.
